@@ -19,9 +19,16 @@ import { log } from "./pi-embedded-runner/logger.js";
 import { extractToolCallsFromAssistant } from "./tool-call-id.js";
 
 const EVOLUTION_VERSION = 1 as const;
-const DEFAULT_EVOLUTION_CONFIG: Required<
-  Pick<AgentEvolutionConfig, "enabled" | "mutationSurface" | "learning" | "promotion" | "compat">
-> = {
+
+export type ResolvedEvolutionConfig = {
+  enabled: boolean;
+  mutationSurface: Required<NonNullable<AgentEvolutionConfig["mutationSurface"]>>;
+  learning: Required<NonNullable<AgentEvolutionConfig["learning"]>>;
+  promotion: Required<NonNullable<AgentEvolutionConfig["promotion"]>>;
+  compat: Required<NonNullable<AgentEvolutionConfig["compat"]>>;
+};
+
+const DEFAULT_EVOLUTION_CONFIG: ResolvedEvolutionConfig = {
   enabled: false,
   mutationSurface: {
     memory: true,
@@ -48,8 +55,6 @@ const DEFAULT_EVOLUTION_CONFIG: Required<
   },
 };
 
-export type ResolvedEvolutionConfig = Required<AgentEvolutionConfig>;
-
 export type RecordEvolutionRunParams = {
   cfg?: OpenClawConfig;
   agentId?: string;
@@ -75,7 +80,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
-function mergeDefined<T extends Record<string, unknown>>(base: T, override?: Partial<T>): T {
+type DeepPartial<T> = {
+  [Key in keyof T]?: T[Key] extends Array<infer Value>
+    ? Array<DeepPartial<Value>>
+    : T[Key] extends Record<string, unknown>
+      ? DeepPartial<T[Key]>
+      : T[Key];
+};
+
+function mergeDefined<T extends Record<string, unknown>>(base: T, override?: DeepPartial<T>): T {
   if (!override) {
     return { ...base };
   }
@@ -104,7 +117,10 @@ export function resolveEvolutionConfig(
 ): ResolvedEvolutionConfig {
   const merged = mergeDefined(
     DEFAULT_EVOLUTION_CONFIG,
-    mergeDefined(cfg?.agents?.defaults?.evolution ?? {}, resolveAgentEvolutionOverride(cfg, agentId)),
+    mergeDefined(
+      cfg?.agents?.defaults?.evolution ?? {},
+      resolveAgentEvolutionOverride(cfg, agentId),
+    ),
   );
   return merged;
 }
@@ -175,7 +191,10 @@ function snippet(text: string | undefined, maxChars = 280): string | undefined {
   return compact.length <= maxChars ? compact : `${compact.slice(0, maxChars - 1)}…`;
 }
 
-function extractAssistantPreview(messages: AgentMessage[] | undefined, assistantTexts?: string[]): string | undefined {
+function extractAssistantPreview(
+  messages: AgentMessage[] | undefined,
+  assistantTexts?: string[],
+): string | undefined {
   const fromTexts = snippet(assistantTexts?.join("\n\n"), 320);
   if (fromTexts) {
     return fromTexts;
@@ -231,7 +250,9 @@ function collectToolTrace(params: {
   for (const message of params.messagesSnapshot ?? []) {
     const role = (message as { role?: unknown }).role;
     if (role === "assistant") {
-      for (const toolCall of extractToolCallsFromAssistant(message as Extract<AgentMessage, { role: "assistant" }>)) {
+      for (const toolCall of extractToolCallsFromAssistant(
+        message as Extract<AgentMessage, { role: "assistant" }>,
+      )) {
         const key = `call:${toolCall.id}`;
         if (!toolCall.name || seen.has(key)) {
           continue;
@@ -253,7 +274,9 @@ function collectToolTrace(params: {
     trace.push({
       toolName: toolResult.toolName || "unknown",
       ok: !toolResult.isError,
-      error: toolResult.isError ? snippet(typeof toolResult.content === "string" ? toolResult.content : undefined, 180) : undefined,
+      error: toolResult.isError
+        ? snippet(typeof toolResult.content === "string" ? toolResult.content : undefined, 180)
+        : undefined,
     });
   }
 
@@ -286,7 +309,9 @@ function buildLearningSignals(params: {
 }): LearningSignalSummary {
   const normalizedPrompt = params.prompt.toLowerCase();
   const memoryRequested = /\bremember\b|记住|记下来|memorize/.test(normalizedPrompt);
-  const successfulTools = params.toolTrace.filter((entry) => entry.ok).map((entry) => entry.toolName);
+  const successfulTools = params.toolTrace
+    .filter((entry) => entry.ok)
+    .map((entry) => entry.toolName);
   const toolErrors = params.toolTrace.filter((entry) => !entry.ok).map((entry) => entry.toolName);
   return {
     successfulTools,
@@ -302,7 +327,9 @@ function buildMutationCandidates(params: {
   cfg: ResolvedEvolutionConfig;
 }): MutationProposal[] {
   const proposals: MutationProposal[] = [];
-  const recent = params.occasions.slice(-Math.max(params.cfg.learning.minOccasionsBeforeMutation, 1));
+  const recent = params.occasions.slice(
+    -Math.max(params.cfg.learning.minOccasionsBeforeMutation, 1),
+  );
   if (recent.length === 0) {
     return proposals;
   }
@@ -336,7 +363,7 @@ function buildMutationCandidates(params: {
     }
     const preferredTools = [...toolSuccessCounts.entries()]
       .filter(([, count]) => count >= 2)
-      .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))
+      .toSorted((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))
       .slice(0, 5)
       .map(([toolName]) => toolName);
     if (preferredTools.length > 0) {
@@ -350,12 +377,15 @@ function buildMutationCandidates(params: {
   }
 
   if (params.cfg.mutationSurface.memory) {
-    const memoryRequestCount = params.occasions.filter((entry) => entry.learningSignals.memoryRequested).length;
+    const memoryRequestCount = params.occasions.filter(
+      (entry) => entry.learningSignals.memoryRequested,
+    ).length;
     if (memoryRequestCount >= params.cfg.learning.failureStreakThreshold) {
       proposals.push({
         id: "memory-rule:remember",
         type: "memory_rule",
-        summary: "When the user explicitly asks to remember something durable, write it to memory instead of relying on session context.",
+        summary:
+          "When the user explicitly asks to remember something durable, write it to memory instead of relying on session context.",
         value: "Persist durable facts and explicit 'remember this' requests to memory.",
       });
     }
@@ -367,7 +397,8 @@ function buildMutationCandidates(params: {
       proposals.push({
         id: "config:thinking-default-low",
         type: "config_hint",
-        summary: "Recent runs timed out repeatedly; lower the default thinking level for this agent.",
+        summary:
+          "Recent runs timed out repeatedly; lower the default thinking level for this agent.",
         value: { thinkingDefault: "low" as ThinkLevel },
       });
     }
@@ -382,8 +413,14 @@ function evaluateOccasions(occasions: OccasionRecord[]): EvolutionEvaluation {
   }
   const successCount = occasions.filter((entry) => entry.success).length;
   const timeoutCount = occasions.filter((entry) => entry.learningSignals.timeout).length;
-  const toolErrors = occasions.reduce((total, entry) => total + entry.learningSignals.toolErrors.length, 0);
-  const toolTraceCount = occasions.reduce((total, entry) => total + Math.max(entry.toolTrace.length, 1), 0);
+  const toolErrors = occasions.reduce(
+    (total, entry) => total + entry.learningSignals.toolErrors.length,
+    0,
+  );
+  const toolTraceCount = occasions.reduce(
+    (total, entry) => total + Math.max(entry.toolTrace.length, 1),
+    0,
+  );
   const successRate = successCount / occasions.length;
   const timeoutRate = timeoutCount / occasions.length;
   const toolErrorRate = toolErrors / toolTraceCount;
@@ -401,32 +438,36 @@ function candidateEquals(left: EvolutionLiveState | undefined, right: EvolutionL
   if (!left) {
     return false;
   }
-  return JSON.stringify({
-    promptPolicy: left.promptPolicy,
-    configPolicy: left.configPolicy,
-    proposals: left.proposals,
-  }) ===
+  return (
+    JSON.stringify({
+      promptPolicy: left.promptPolicy,
+      configPolicy: left.configPolicy,
+      proposals: left.proposals,
+    }) ===
     JSON.stringify({
       promptPolicy: right.promptPolicy,
       configPolicy: right.configPolicy,
       proposals: right.proposals,
-    });
+    })
+  );
 }
 
 function deriveLiveState(params: {
   occasions: OccasionRecord[];
   cfg: ResolvedEvolutionConfig;
 }): EvolutionLiveState {
-  const recent = params.occasions.slice(-Math.max(params.cfg.learning.minOccasionsBeforeMutation, 1));
+  const recent = params.occasions.slice(
+    -Math.max(params.cfg.learning.minOccasionsBeforeMutation, 1),
+  );
   const evaluation = evaluateOccasions(recent);
   const proposals = buildMutationCandidates(params);
   const watchouts = proposals
     .filter((proposal) => proposal.type === "prompt_watchout")
-    .map((proposal) => String(proposal.value));
+    .flatMap((proposal) => (typeof proposal.value === "string" ? [proposal.value] : []));
   const preferredTools = proposals.find((proposal) => proposal.type === "preferred_tools")?.value;
   const memoryRules = proposals
     .filter((proposal) => proposal.type === "memory_rule")
-    .map((proposal) => String(proposal.value));
+    .flatMap((proposal) => (typeof proposal.value === "string" ? [proposal.value] : []));
   const configHint = proposals.find((proposal) => proposal.type === "config_hint")?.value;
   const timeoutStreak = recent.every((entry) => entry.learningSignals.timeout);
 
@@ -439,13 +480,16 @@ function deriveLiveState(params: {
     evaluation,
     promptPolicy: {
       watchouts,
-      preferredTools: Array.isArray(preferredTools) ? preferredTools.filter((value): value is string => typeof value === "string") : [],
+      preferredTools: Array.isArray(preferredTools)
+        ? preferredTools.filter((value): value is string => typeof value === "string")
+        : [],
       memoryRules,
       executionMode: timeoutStreak ? "lean" : "balanced",
     },
-    configPolicy: isRecord(configHint) && typeof configHint.thinkingDefault === "string"
-      ? { thinkingDefault: configHint.thinkingDefault as ThinkLevel }
-      : undefined,
+    configPolicy:
+      isRecord(configHint) && typeof configHint.thinkingDefault === "string"
+        ? { thinkingDefault: configHint.thinkingDefault }
+        : undefined,
     proposals,
     compat: params.cfg.compat,
   };
@@ -473,7 +517,8 @@ async function maybePromoteCandidate(params: {
     return { live: live ?? candidate, stable };
   }
 
-  const shouldPromote = !live || candidate.evaluation.score >= live.evaluation.score - cfg.promotion.minScoreDelta;
+  const shouldPromote =
+    !live || candidate.evaluation.score >= live.evaluation.score - cfg.promotion.minScoreDelta;
   if (shouldPromote && !candidateEquals(live, candidate)) {
     if (live) {
       await writeJsonFile(paths.stable, live);
@@ -506,7 +551,10 @@ async function maybeRollbackRegression(params: {
   if (!params.cfg.promotion.rollbackOnRegression || !params.live || !params.stable) {
     return params.live;
   }
-  if (params.live.evaluation.score >= params.stable.evaluation.score - params.cfg.promotion.minScoreDelta) {
+  if (
+    params.live.evaluation.score >=
+    params.stable.evaluation.score - params.cfg.promotion.minScoreDelta
+  ) {
     return params.live;
   }
   await writeJsonFile(params.paths.live, params.stable);
@@ -547,7 +595,9 @@ export async function buildEvolutionPromptContext(params: {
     "Use these learned guardrails only when they do not conflict with system or user instructions.",
   ];
   if (live.promptPolicy.executionMode === "lean") {
-    lines.push("- Recent runs have timed out; prefer leaner execution and fewer speculative tool loops.");
+    lines.push(
+      "- Recent runs have timed out; prefer leaner execution and fewer speculative tool loops.",
+    );
   }
   for (const watchout of live.promptPolicy.watchouts) {
     lines.push(`- Watchout: ${watchout}`);
@@ -630,7 +680,9 @@ export function describeEvolutionThinkingDefault(
   return state?.configPolicy?.thinkingDefault;
 }
 
-export async function recordEvolutionRunBestEffort(params: RecordEvolutionRunParams): Promise<void> {
+export async function recordEvolutionRunBestEffort(
+  params: RecordEvolutionRunParams,
+): Promise<void> {
   try {
     await recordEvolutionRun(params);
   } catch (error) {
