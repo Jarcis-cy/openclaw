@@ -74,6 +74,7 @@ import { isXaiProvider } from "../../schema/clean-for-xai.js";
 import { repairSessionFileIfNeeded } from "../../session-file-repair.js";
 import { guardSessionManager } from "../../session-tool-result-guard-wrapper.js";
 import { sanitizeToolUseResultPairing } from "../../session-transcript-repair.js";
+import { buildEvolutionPromptContext } from "../../evolution.js";
 import {
   acquireSessionWriteLock,
   resolveSessionLockMaxHoldFromTimeout,
@@ -1646,11 +1647,18 @@ export async function runEmbeddedAttempt(
           hookRunner,
           legacyBeforeAgentStartResult: params.legacyBeforeAgentStartResult,
         });
+        const evolutionContext = await buildEvolutionPromptContext({
+          cfg: params.config,
+          agentId: hookAgentId,
+        });
         {
-          if (hookResult?.prependContext) {
-            effectivePrompt = `${hookResult.prependContext}\n\n${params.prompt}`;
+          const prependParts = [evolutionContext, hookResult?.prependContext].filter(
+            (value): value is string => Boolean(value),
+          );
+          if (prependParts.length > 0) {
+            effectivePrompt = `${prependParts.join("\n\n")}\n\n${params.prompt}`;
             log.debug(
-              `hooks: prepended context to prompt (${hookResult.prependContext.length} chars)`,
+              `hooks: prepended context to prompt (${prependParts.join("\n\n").length} chars)`,
             );
           }
           const legacySystemPrompt =

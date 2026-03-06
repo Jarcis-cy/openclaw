@@ -684,6 +684,48 @@ export const MemorySearchSchema = z
   })
   .strict()
   .optional();
+
+export const EvolutionSchema = z
+  .object({
+    enabled: z.boolean().optional(),
+    mutationSurface: z
+      .object({
+        memory: z.boolean().optional(),
+        prompt: z.boolean().optional(),
+        skills: z.boolean().optional(),
+        config: z.boolean().optional(),
+      })
+      .strict()
+      .optional(),
+    learning: z
+      .object({
+        maxOccasions: z.number().int().positive().optional(),
+        minOccasionsBeforeMutation: z.number().int().positive().optional(),
+        failureStreakThreshold: z.number().int().positive().optional(),
+        toolErrorThreshold: z.number().int().positive().optional(),
+        successStreakThreshold: z.number().int().positive().optional(),
+        cooldownRuns: z.number().int().nonnegative().optional(),
+        promptContextLimit: z.number().int().positive().optional(),
+      })
+      .strict()
+      .optional(),
+    promotion: z
+      .object({
+        mode: z.union([z.literal("auto"), z.literal("manual")]).optional(),
+        minScoreDelta: z.number().nonnegative().optional(),
+        rollbackOnRegression: z.boolean().optional(),
+      })
+      .strict()
+      .optional(),
+    compat: z
+      .object({
+        edict: z.union([z.literal("off"), z.literal("soft"), z.literal("strong")]).optional(),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict()
+  .optional();
 export { AgentModelSchema };
 
 const AgentRuntimeAcpSchema = z
@@ -722,6 +764,7 @@ export const AgentEntrySchema = z
     model: AgentModelSchema.optional(),
     skills: z.array(z.string()).optional(),
     memorySearch: MemorySearchSchema,
+    evolution: EvolutionSchema,
     humanDelay: HumanDelaySchema.optional(),
     heartbeat: HeartbeatSchema,
     identity: IdentitySchema,
