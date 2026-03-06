@@ -712,6 +712,48 @@ export const FIELD_HELP: Record<string, string> = {
   "agents.defaults.envelopeTimestamp":
     'Include absolute timestamps in message envelopes ("on" or "off").',
   "agents.defaults.envelopeElapsed": 'Include elapsed time in message envelopes ("on" or "off").',
+  "agents.defaults.evolution":
+    "Built-in occasion/evolution loop settings for recording completed runs, deriving safe policy candidates, and feeding learned guidance back into future turns.",
+  "agents.defaults.evolution.enabled":
+    "Enables the built-in occasion/evolution loop for this agent. Leave disabled unless you want OpenClaw to retain occasion records and evolve prompt/runtime guidance over time.",
+  "agents.defaults.evolution.mutationSurface":
+    "Controls which safe surfaces the built-in evolution loop may adapt: memory rules, prompt watchouts, preferred tools, and runtime hints.",
+  "agents.defaults.evolution.mutationSurface.memory":
+    "Allows the evolution loop to derive memory-discipline rules, such as persisting explicit remember requests into durable memory.",
+  "agents.defaults.evolution.mutationSurface.prompt":
+    "Allows the evolution loop to inject learned watchouts and execution guidance into the next prompt.",
+  "agents.defaults.evolution.mutationSurface.skills":
+    "Allows the evolution loop to bias future turns toward tools that have recently worked well for this agent.",
+  "agents.defaults.evolution.mutationSurface.config":
+    "Allows the evolution loop to emit safe runtime hints, such as lowering the default thinking level after repeated timeouts.",
+  "agents.defaults.evolution.learning":
+    "Controls occasion retention and how much evidence is required before new candidate policies are derived.",
+  "agents.defaults.evolution.learning.maxOccasions":
+    "Maximum number of recent occasion records retained for this agent. Lower values reduce disk use; higher values preserve longer learning history.",
+  "agents.defaults.evolution.learning.minOccasionsBeforeMutation":
+    "Minimum number of recent occasions required before the evolution loop derives a fresh candidate policy.",
+  "agents.defaults.evolution.learning.failureStreakThreshold":
+    "Threshold for repeated failures or timeouts before stronger corrective guidance is emitted.",
+  "agents.defaults.evolution.learning.toolErrorThreshold":
+    "Threshold for repeated tool failures before the loop writes a watchout for that tool into future prompt context.",
+  "agents.defaults.evolution.learning.successStreakThreshold":
+    "Threshold for repeated successful tool usage before a tool becomes preferred in the evolved policy.",
+  "agents.defaults.evolution.learning.cooldownRuns":
+    "Reserved mutation cooldown window between successive live policy changes. Increase it if you want slower, steadier adaptation.",
+  "agents.defaults.evolution.learning.promptContextLimit":
+    "Maximum number of characters of evolved guidance injected into the prompt on each run.",
+  "agents.defaults.evolution.promotion":
+    "Controls whether candidate evolution policies are only recorded or also promoted into the active live policy.",
+  "agents.defaults.evolution.promotion.mode":
+    'Promotion mode for candidate policies: "auto" promotes passing candidates into the live policy, while "manual" only writes the candidate files.',
+  "agents.defaults.evolution.promotion.minScoreDelta":
+    "Minimum score margin used for promotion and rollback decisions. Raise this to make live changes more conservative.",
+  "agents.defaults.evolution.promotion.rollbackOnRegression":
+    "When enabled, reverts to the previous stable policy if the current rolling evaluation regresses beyond the configured score margin.",
+  "agents.defaults.evolution.compat":
+    "Compatibility hints for external governance layers. Today this mainly marks how occasion data should remain easy to map into future EDICT-style adapters.",
+  "agents.defaults.evolution.compat.edict":
+    'EDICT compatibility mode: use "soft" to keep occasion records adapter-friendly without making EDICT a hard runtime dependency.',
   "agents.defaults.models": "Configured model catalog (keys are full provider/model IDs).",
   "agents.defaults.memorySearch":
     "Vector search over MEMORY.md and memory/*.md (per-agent overrides supported).",

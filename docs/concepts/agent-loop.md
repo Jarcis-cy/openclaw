@@ -118,6 +118,27 @@ See [Plugins](/tools/plugin#plugin-hooks) for the hook API and registration deta
 - If no renderable payloads remain and a tool errored, a fallback tool error reply is emitted
   (unless a messaging tool already sent a user-visible reply).
 
+## Occasion evolution
+
+OpenClaw can optionally run a lightweight **occasion/evolution** loop on top of the normal
+agent runtime. When `agents.defaults.evolution.enabled` (or a per-agent override) is turned on:
+
+- each completed run is persisted as an **occasion record** under
+  `~/.openclaw/agents/<agentId>/evolution/`
+- the runtime derives a **candidate** policy from recent occasions and may promote it to a
+  **live** policy
+- future turns can receive a small amount of learned context before the user prompt, such as
+  repeated tool watchouts, preferred tools, memory discipline, and lean-execution guidance after
+  timeout streaks
+
+The feature is intentionally conservative:
+
+- it only mutates the built-in evolution state files, not OpenClaw core source code
+- runtime hints are limited to safe prompt/context guidance plus small agent-level hints such as a
+  learned lower default thinking level after repeated timeouts
+- occasion logs are stored separately so external orchestration layers can consume them later
+  without becoming a hard dependency of the runtime
+
 ## Compaction + retries
 
 - Auto-compaction emits `compaction` stream events and can trigger a retry.

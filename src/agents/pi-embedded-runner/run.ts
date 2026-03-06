@@ -50,6 +50,11 @@ import {
 } from "../pi-embedded-helpers.js";
 import { derivePromptTokens, normalizeUsage, type UsageLike } from "../usage.js";
 import { redactRunIdentifier, resolveRunWorkspaceDir } from "../workspace-run.js";
+import {
+  describeEvolutionThinkingDefault,
+  readEvolutionLiveState,
+  recordEvolutionRunBestEffort,
+} from "../evolution.js";
 import { compactEmbeddedPiSessionDirect } from "./compact.js";
 import { resolveGlobalLane, resolveSessionLane } from "./lanes.js";
 import { log } from "./logger.js";
@@ -373,7 +378,14 @@ export async function runEmbeddedPiAgent(
           : [undefined];
       let profileIndex = 0;
 
-      const initialThinkLevel = params.thinkLevel ?? "off";
+      const { live: evolutionLiveState } = await readEvolutionLiveState({
+        cfg: params.config,
+        agentId: workspaceResolution.agentId,
+      });
+      const learnedThinkingDefault = params.thinkLevel
+        ? undefined
+        : describeEvolutionThinkingDefault(evolutionLiveState);
+      const initialThinkLevel = params.thinkLevel ?? learnedThinkingDefault ?? "off";
       let thinkLevel = initialThinkLevel;
       const attemptedThinking = new Set<ThinkLevel>();
       let apiKeyInfo: ApiKeyInfo | null = null;
@@ -673,6 +685,23 @@ export async function runEmbeddedPiAgent(
           agentDir,
         });
       };
+      let lastAttemptForEvolution:
+        | {
+            prompt: string;
+            provider: string;
+            modelId: string;
+            attempt: Awaited<ReturnType<typeof runEmbeddedAttempt>>;
+          }
+        | undefined;
+      let finalOccasionOutcome:
+        | {
+            success: boolean;
+            error?: string;
+            timedOut?: boolean;
+            promptError?: boolean;
+          }
+        | undefined;
+      let unhandledRunError: unknown;
       try {
         let authRetryPending = false;
         while (true) {
@@ -685,6 +714,10 @@ export async function runEmbeddedPiAgent(
                 `provider=${provider}/${modelId} attempts=${runLoopIterations} ` +
                 `maxAttempts=${MAX_RUN_LOOP_ITERATIONS}`,
             );
+            finalOccasionOutcome = {
+              success: false,
+              error: message,
+            };
             return {
               payloads: [
                 {
@@ -775,6 +808,12 @@ export async function runEmbeddedPiAgent(
             ownerNumbers: params.ownerNumbers,
             enforceFinalTag: params.enforceFinalTag,
           });
+          lastAttemptForEvolution = {
+            prompt,
+            provider,
+            modelId,
+            attempt,
+          };
 
           const {
             aborted,
@@ -971,6 +1010,11 @@ export async function runEmbeddedPiAgent(
               );
             }
             const kind = isCompactionFailure ? "compaction_failure" : "context_overflow";
+            finalOccasionOutcome = {
+              success: false,
+              error: errorText,
+              promptError: true,
+            };
             return {
               payloads: [
                 {
@@ -1001,6 +1045,11 @@ export async function runEmbeddedPiAgent(
             }
             // Handle role ordering errors with a user-friendly message
             if (/incorrect role information|roles must alternate/i.test(errorText)) {
+              finalOccasionOutcome = {
+                success: false,
+                error: errorText,
+                promptError: true,
+              };
               return {
                 payloads: [
                   {
@@ -1029,6 +1078,11 @@ export async function runEmbeddedPiAgent(
               const maxMbLabel =
                 typeof maxMb === "number" && Number.isFinite(maxMb) ? `${maxMb}` : null;
               const maxBytesHint = maxMbLabel ? ` (max ${maxMbLabel}MB)` : "";
+              finalOccasionOutcome = {
+                success: false,
+                error: errorText,
+                promptError: true,
+              };
               return {
                 payloads: [
                   {
@@ -1248,6 +1302,11 @@ export async function runEmbeddedPiAgent(
           // Emit an explicit timeout error instead of silently completing, so
           // callers do not lose the turn as an orphaned user message.
           if (timedOut && !timedOutDuringCompaction && payloads.length === 0) {
+            finalOccasionOutcome = {
+              success: false,
+              timedOut: true,
+              error: "Request timed out before a response was generated.",
+            };
             return {
               payloads: [
                 {
@@ -1287,6 +1346,17 @@ export async function runEmbeddedPiAgent(
               agentDir: params.agentDir,
             });
           }
+          finalOccasionOutcome = {
+            success: !aborted && !promptError && lastAssistant?.stopReason !== "error",
+            timedOut,
+            promptError: Boolean(promptError),
+            error:
+              promptError != null
+                ? undefined
+                : lastAssistant?.stopReason === "error"
+                  ? (lastAssistant.errorMessage?.trim() || formattedAssistantErrorText)
+                  : undefined,
+          };
           return {
             payloads: payloads.length ? payloads : undefined,
             meta: {
@@ -1317,7 +1387,32 @@ export async function runEmbeddedPiAgent(
             successfulCronAdds: attempt.successfulCronAdds,
           };
         }
+      } catch (error) {
+        unhandledRunError = error;
+        throw error;
       } finally {
+        await recordEvolutionRunBestEffort({
+          cfg: params.config,
+          agentId: workspaceResolution.agentId,
+          sessionId: params.sessionId,
+          sessionKey: params.sessionKey,
+          runId: params.runId,
+          trigger: params.trigger,
+          provider: lastAttemptForEvolution?.provider ?? provider,
+          model: lastAttemptForEvolution?.modelId ?? modelId,
+          prompt: lastAttemptForEvolution?.prompt ?? params.prompt,
+          durationMs: Date.now() - started,
+          success: finalOccasionOutcome?.success ?? false,
+          timedOut: finalOccasionOutcome?.timedOut,
+          promptError: finalOccasionOutcome?.promptError,
+          error:
+            finalOccasionOutcome?.error ??
+            (unhandledRunError ? describeUnknownError(unhandledRunError) : undefined),
+          assistantTexts: lastAttemptForEvolution?.attempt.assistantTexts,
+          toolMetas: lastAttemptForEvolution?.attempt.toolMetas,
+          lastToolError: lastAttemptForEvolution?.attempt.lastToolError,
+          messagesSnapshot: lastAttemptForEvolution?.attempt.messagesSnapshot,
+        });
         stopCopilotRefreshTimer();
         process.chdir(prevCwd);
       }
