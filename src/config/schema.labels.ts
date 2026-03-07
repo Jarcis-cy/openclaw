@@ -236,6 +236,7 @@ export const FIELD_LABELS: Record<string, string> = {
   "tools.web.fetch.cacheTtlMinutes": "Web Fetch Cache TTL (min)",
   "tools.web.fetch.maxRedirects": "Web Fetch Max Redirects",
   "tools.web.fetch.userAgent": "Web Fetch User-Agent",
+  "tools.web.fetch.useEnvProxy": "Web Fetch Use Env Proxy",
   "tools.web.fetch.readability": "Web Fetch Readability Extraction",
   "tools.web.fetch.firecrawl.enabled": "Enable Firecrawl Fallback",
   "tools.web.fetch.firecrawl.apiKey": "Firecrawl API Key", // pragma: allowlist secret
@@ -318,6 +319,7 @@ export const FIELD_LABELS: Record<string, string> = {
   "agents.defaults.evolution": "Evolution",
   "agents.defaults.evolution.enabled": "Enable Evolution",
   "agents.defaults.evolution.mutationSurface": "Evolution Mutation Surface",
+  "agents.defaults.evolution.mode": "Evolution Runtime Mode",
   "agents.defaults.evolution.mutationSurface.memory": "Evolve Memory Rules",
   "agents.defaults.evolution.mutationSurface.prompt": "Evolve Prompt Policy",
   "agents.defaults.evolution.mutationSurface.skills": "Evolve Tool Preferences",

@@ -14,7 +14,7 @@ import {
   truncateText,
   type ExtractMode,
 } from "./web-fetch-utils.js";
-import { fetchWithWebToolsNetworkGuard } from "./web-guarded-fetch.js";
+import { fetchWithWebToolsNetworkGuard, withTrustedWebToolsEndpoint } from "./web-guarded-fetch.js";
 import {
   CacheEntry,
   DEFAULT_CACHE_TTL_MINUTES,
@@ -97,6 +97,13 @@ function resolveFetchEnabled(params: { fetch?: WebFetchConfig; sandboxed?: boole
 function resolveFetchReadabilityEnabled(fetch?: WebFetchConfig): boolean {
   if (typeof fetch?.readability === "boolean") {
     return fetch.readability;
+  }
+  return true;
+}
+
+function resolveFetchUseEnvProxy(fetch?: WebFetchConfig): boolean {
+  if (typeof fetch?.useEnvProxy === "boolean") {
+    return fetch.useEnvProxy;
   }
   return true;
 }
@@ -358,6 +365,7 @@ export async function fetchFirecrawlContent(params: {
   proxy: "auto" | "basic" | "stealth";
   storeInCache: boolean;
   timeoutSeconds: number;
+  useEnvProxy?: boolean;
 }): Promise<{
   text: string;
   title?: string;
@@ -376,15 +384,27 @@ export async function fetchFirecrawlContent(params: {
     storeInCache: params.storeInCache,
   };
 
-  const res = await fetch(endpoint, {
+  const requestInit: RequestInit = {
     method: "POST",
     headers: {
       Authorization: `Bearer ${params.apiKey}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify(body),
-    signal: withTimeout(undefined, params.timeoutSeconds * 1000),
-  });
+  };
+  const res = params.useEnvProxy
+    ? await withTrustedWebToolsEndpoint(
+        {
+          url: endpoint,
+          timeoutSeconds: params.timeoutSeconds,
+          init: requestInit,
+        },
+        async ({ response }) => response,
+      )
+    : await fetch(endpoint, {
+        ...requestInit,
+        signal: withTimeout(undefined, params.timeoutSeconds * 1000),
+      });
 
   const payload = (await res.json()) as {
     success?: boolean;
@@ -434,6 +454,7 @@ type FirecrawlRuntimeParams = {
   firecrawlProxy: "auto" | "basic" | "stealth";
   firecrawlStoreInCache: boolean;
   firecrawlTimeoutSeconds: number;
+  useEnvProxy: boolean;
 };
 
 type WebFetchRuntimeParams = FirecrawlRuntimeParams & {
@@ -464,6 +485,7 @@ function toFirecrawlContentParams(
     proxy: params.firecrawlProxy,
     storeInCache: params.firecrawlStoreInCache,
     timeoutSeconds: params.firecrawlTimeoutSeconds,
+    useEnvProxy: params.useEnvProxy,
   };
 }
 
@@ -527,6 +549,7 @@ async function runWebFetch(params: WebFetchRuntimeParams): Promise<Record<string
       url: params.url,
       maxRedirects: params.maxRedirects,
       timeoutSeconds: params.timeoutSeconds,
+      useEnvProxy: params.useEnvProxy,
       init: {
         headers: {
           Accept: "text/markdown, text/html;q=0.9, */*;q=0.1",
@@ -718,6 +741,7 @@ export function createWebFetchTool(options?: {
     return null;
   }
   const readabilityEnabled = resolveFetchReadabilityEnabled(fetch);
+  const useEnvProxy = resolveFetchUseEnvProxy(fetch);
   const firecrawl = resolveFirecrawlConfig(fetch);
   const firecrawlApiKey = resolveFirecrawlApiKey(firecrawl);
   const firecrawlEnabled = resolveFirecrawlEnabled({ firecrawl, apiKey: firecrawlApiKey });
@@ -757,6 +781,7 @@ export function createWebFetchTool(options?: {
         timeoutSeconds: resolveTimeoutSeconds(fetch?.timeoutSeconds, DEFAULT_TIMEOUT_SECONDS),
         cacheTtlMs: resolveCacheTtlMs(fetch?.cacheTtlMinutes, DEFAULT_CACHE_TTL_MINUTES),
         userAgent,
+        useEnvProxy,
         readabilityEnabled,
         firecrawlEnabled,
         firecrawlApiKey,

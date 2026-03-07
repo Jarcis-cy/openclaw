@@ -327,6 +327,7 @@ export const ToolsWebFetchSchema = z
     cacheTtlMinutes: z.number().nonnegative().optional(),
     maxRedirects: z.number().int().nonnegative().optional(),
     userAgent: z.string().optional(),
+    useEnvProxy: z.boolean().optional(),
   })
   .strict()
   .optional();
@@ -688,6 +689,7 @@ export const MemorySearchSchema = z
 export const EvolutionSchema = z
   .object({
     enabled: z.boolean().optional(),
+    mode: z.union([z.literal("legacy"), z.literal("occasion")]).optional(),
     mutationSurface: z
       .object({
         memory: z.boolean().optional(),

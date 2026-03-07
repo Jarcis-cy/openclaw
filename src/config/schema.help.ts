@@ -680,6 +680,8 @@ export const FIELD_HELP: Record<string, string> = {
   "tools.web.fetch.cacheTtlMinutes": "Cache TTL in minutes for web_fetch results.",
   "tools.web.fetch.maxRedirects": "Maximum redirects allowed for web_fetch (default: 3).",
   "tools.web.fetch.userAgent": "Override User-Agent header for web_fetch requests.",
+  "tools.web.fetch.useEnvProxy":
+    "Allow web_fetch to honor HTTP(S)_PROXY / ALL_PROXY env vars. Enabled by default; set false if you need direct DNS-pinned fetches without an env proxy.",
   "tools.web.fetch.readability":
     "Use Readability to extract main content from HTML (fallbacks to basic HTML cleanup).",
   "tools.web.fetch.firecrawl.enabled": "Enable Firecrawl fallback for web_fetch (if configured).",
@@ -774,6 +776,8 @@ export const FIELD_HELP: Record<string, string> = {
     "Built-in occasion/evolution loop settings for recording completed runs, deriving safe policy candidates, and feeding learned guidance back into future turns.",
   "agents.defaults.evolution.enabled":
     "Enables the built-in occasion/evolution loop for this agent. Leave disabled unless you want OpenClaw to retain occasion records and evolve prompt/runtime guidance over time.",
+  "agents.defaults.evolution.mode":
+    'Selects the evolution runtime shape: "legacy" keeps the lightweight post-run summarizer, while "occasion" enables the richer lifecycle store with resumable occasion artifacts.',
   "agents.defaults.evolution.mutationSurface":
     "Controls which safe surfaces the built-in evolution loop may adapt: memory rules, prompt watchouts, preferred tools, and runtime hints.",
   "agents.defaults.evolution.mutationSurface.memory":

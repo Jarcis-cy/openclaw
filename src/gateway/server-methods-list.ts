@@ -95,6 +95,13 @@ const BASE_METHODS = [
   "agent",
   "agent.identity.get",
   "agent.wait",
+  "evolution.occasions.list",
+  "evolution.occasions.show",
+  "evolution.registry.list",
+  "evolution.registry.show",
+  "evolution.registry.promote",
+  "evolution.registry.rollback",
+  "evolution.registry.materializeSkill",
   "browser.request",
   // WebChat WebSocket-native chat methods
   "chat.history",

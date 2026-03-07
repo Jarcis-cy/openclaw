@@ -208,6 +208,39 @@ export const SkillsUpdateParamsSchema = Type.Object(
   { additionalProperties: false },
 );
 
+export const EvolutionOccasionsListParamsSchema = Type.Object(
+  {
+    agentId: Type.Optional(NonEmptyString),
+  },
+  { additionalProperties: false },
+);
+
+export const EvolutionOccasionShowParamsSchema = Type.Object(
+  {
+    agentId: Type.Optional(NonEmptyString),
+    occasionId: NonEmptyString,
+    execute: Type.Optional(Type.Boolean()),
+  },
+  { additionalProperties: false },
+);
+
+export const EvolutionRegistryListParamsSchema = Type.Object(
+  {
+    agentId: Type.Optional(NonEmptyString),
+    kind: Type.Optional(NonEmptyString),
+    status: Type.Optional(NonEmptyString),
+  },
+  { additionalProperties: false },
+);
+
+export const EvolutionRegistryItemParamsSchema = Type.Object(
+  {
+    agentId: Type.Optional(NonEmptyString),
+    id: NonEmptyString,
+  },
+  { additionalProperties: false },
+);
+
 export const ToolsCatalogParamsSchema = Type.Object(
   {
     agentId: Type.Optional(NonEmptyString),

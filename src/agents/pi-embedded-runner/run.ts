@@ -28,6 +28,12 @@ import {
   resolveContextWindowInfo,
 } from "../context-window-guard.js";
 import { DEFAULT_CONTEXT_TOKENS, DEFAULT_MODEL, DEFAULT_PROVIDER } from "../defaults.js";
+import {
+  describeEvolutionThinkingDefault,
+  noteOccasionRetryBestEffort,
+  readEvolutionLiveState,
+  recordEvolutionRunBestEffort,
+} from "../evolution.js";
 import { FailoverError, resolveFailoverStatus } from "../failover-error.js";
 import {
   ensureAuthProfileStore,
@@ -57,11 +63,6 @@ import {
 import { ensureRuntimePluginsLoaded } from "../runtime-plugins.js";
 import { derivePromptTokens, normalizeUsage, type UsageLike } from "../usage.js";
 import { redactRunIdentifier, resolveRunWorkspaceDir } from "../workspace-run.js";
-import {
-  describeEvolutionThinkingDefault,
-  readEvolutionLiveState,
-  recordEvolutionRunBestEffort,
-} from "../evolution.js";
 import { compactEmbeddedPiSessionDirect } from "./compact.js";
 import { resolveGlobalLane, resolveSessionLane } from "./lanes.js";
 import { log } from "./logger.js";
@@ -1287,6 +1288,13 @@ export async function runEmbeddedPiAgent(
               (await advanceAuthProfile())
             ) {
               await maybeBackoffBeforeOverloadFailover(promptFailoverReason);
+              await noteOccasionRetryBestEffort({
+                agentId: workspaceResolution.agentId,
+                sessionId: params.sessionId,
+                runId: params.runId,
+                retryKind: "provider_failover",
+                summary: `Retrying occasion with a different auth profile after prompt error: ${promptFailoverReason ?? "unknown"}.`,
+              });
               continue;
             }
             const fallbackThinking = pickFallbackThinkingLevel({
@@ -1298,6 +1306,13 @@ export async function runEmbeddedPiAgent(
                 `unsupported thinking level for ${provider}/${modelId}; retrying with ${fallbackThinking}`,
               );
               thinkLevel = fallbackThinking;
+              await noteOccasionRetryBestEffort({
+                agentId: workspaceResolution.agentId,
+                sessionId: params.sessionId,
+                runId: params.runId,
+                retryKind: "thinking_fallback",
+                summary: `Retrying occasion with fallback thinking level ${fallbackThinking}.`,
+              });
               continue;
             }
             // Throw FailoverError for prompt-side failover reasons when fallbacks
@@ -1325,6 +1340,13 @@ export async function runEmbeddedPiAgent(
               `unsupported thinking level for ${provider}/${modelId}; retrying with ${fallbackThinking}`,
             );
             thinkLevel = fallbackThinking;
+            await noteOccasionRetryBestEffort({
+              agentId: workspaceResolution.agentId,
+              sessionId: params.sessionId,
+              runId: params.runId,
+              retryKind: "thinking_fallback",
+              summary: `Retrying occasion with fallback thinking level ${fallbackThinking}.`,
+            });
             continue;
           }
 
@@ -1346,6 +1368,13 @@ export async function runEmbeddedPiAgent(
             ))
           ) {
             authRetryPending = true;
+            await noteOccasionRetryBestEffort({
+              agentId: workspaceResolution.agentId,
+              sessionId: params.sessionId,
+              runId: params.runId,
+              retryKind: "auth_retry",
+              summary: "Retrying occasion after refreshing Copilot credentials.",
+            });
             continue;
           }
           if (imageDimensionError && lastProfileId) {
@@ -1395,6 +1424,15 @@ export async function runEmbeddedPiAgent(
             const rotated = await advanceAuthProfile();
             if (rotated) {
               await maybeBackoffBeforeOverloadFailover(assistantFailoverReason);
+              await noteOccasionRetryBestEffort({
+                agentId: workspaceResolution.agentId,
+                sessionId: params.sessionId,
+                runId: params.runId,
+                retryKind: timedOut ? "timeout_retry" : "provider_failover",
+                summary: timedOut
+                  ? "Retrying occasion with another auth profile after timeout."
+                  : "Retrying occasion with another auth profile after assistant failure.",
+              });
               continue;
             }
 
@@ -1530,7 +1568,7 @@ export async function runEmbeddedPiAgent(
               promptError != null
                 ? undefined
                 : lastAssistant?.stopReason === "error"
-                  ? (lastAssistant.errorMessage?.trim() || formattedAssistantErrorText)
+                  ? lastAssistant.errorMessage?.trim() || formattedAssistantErrorText
                   : undefined,
           };
           return {

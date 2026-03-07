@@ -506,6 +506,8 @@ export type ToolsConfig = {
       maxRedirects?: number;
       /** Override User-Agent header for fetch requests. */
       userAgent?: string;
+      /** Allow web_fetch to honor HTTP(S)_PROXY / ALL_PROXY env vars (default: true). Set false to force direct DNS-pinned fetches. */
+      useEnvProxy?: boolean;
       /** Use Readability to extract main content (default: true). */
       readability?: boolean;
       firecrawl?: {

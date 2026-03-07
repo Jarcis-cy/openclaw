@@ -1,6 +1,7 @@
 import type { AgentEvent } from "@mariozechner/pi-agent-core";
 import { emitAgentEvent } from "../infra/agent-events.js";
 import { getGlobalHookRunner } from "../plugins/hook-runner-global.js";
+import { noteOccasionCompactionBestEffort } from "./evolution.js";
 import type { EmbeddedPiSubscribeContext } from "./pi-embedded-subscribe.handlers.types.js";
 import { makeZeroUsageSnapshot } from "./usage.js";
 
@@ -16,6 +17,13 @@ export function handleAutoCompactionStart(ctx: EmbeddedPiSubscribeContext) {
   void ctx.params.onAgentEvent?.({
     stream: "compaction",
     data: { phase: "start" },
+  });
+  void noteOccasionCompactionBestEffort({
+    agentId: ctx.params.agentId,
+    sessionId: ctx.params.sessionId,
+    runId: ctx.params.runId,
+    phase: "compaction_started",
+    compactionCount: ctx.getCompactionCount(),
   });
 
   // Run before_compaction plugin hook (fire-and-forget)
@@ -69,6 +77,14 @@ export function handleAutoCompactionEnd(
   void ctx.params.onAgentEvent?.({
     stream: "compaction",
     data: { phase: "end", willRetry },
+  });
+  void noteOccasionCompactionBestEffort({
+    agentId: ctx.params.agentId,
+    sessionId: ctx.params.sessionId,
+    runId: ctx.params.runId,
+    phase: "compaction_finished",
+    compactionCount: ctx.getCompactionCount(),
+    willRetry,
   });
 
   // Run after_compaction plugin hook (fire-and-forget)

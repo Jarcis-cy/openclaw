@@ -205,6 +205,14 @@ import {
   SkillsStatusParamsSchema,
   type SkillsUpdateParams,
   SkillsUpdateParamsSchema,
+  type EvolutionOccasionsListParams,
+  EvolutionOccasionsListParamsSchema,
+  type EvolutionOccasionShowParams,
+  EvolutionOccasionShowParamsSchema,
+  type EvolutionRegistryListParams,
+  EvolutionRegistryListParamsSchema,
+  type EvolutionRegistryItemParams,
+  EvolutionRegistryItemParamsSchema,
   type ToolsCatalogParams,
   ToolsCatalogParamsSchema,
   type ToolsCatalogResult,
@@ -353,6 +361,18 @@ export const validateSkillsBinsParams = ajv.compile<SkillsBinsParams>(SkillsBins
 export const validateSkillsInstallParams =
   ajv.compile<SkillsInstallParams>(SkillsInstallParamsSchema);
 export const validateSkillsUpdateParams = ajv.compile<SkillsUpdateParams>(SkillsUpdateParamsSchema);
+export const validateEvolutionOccasionsListParams = ajv.compile<EvolutionOccasionsListParams>(
+  EvolutionOccasionsListParamsSchema,
+);
+export const validateEvolutionOccasionShowParams = ajv.compile<EvolutionOccasionShowParams>(
+  EvolutionOccasionShowParamsSchema,
+);
+export const validateEvolutionRegistryListParams = ajv.compile<EvolutionRegistryListParams>(
+  EvolutionRegistryListParamsSchema,
+);
+export const validateEvolutionRegistryItemParams = ajv.compile<EvolutionRegistryItemParams>(
+  EvolutionRegistryItemParamsSchema,
+);
 export const validateCronListParams = ajv.compile<CronListParams>(CronListParamsSchema);
 export const validateCronStatusParams = ajv.compile<CronStatusParams>(CronStatusParamsSchema);
 export const validateCronAddParams = ajv.compile<CronAddParams>(CronAddParamsSchema);

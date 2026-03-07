@@ -5,7 +5,14 @@ import {
   agentsBindingsCommand,
   agentsBindCommand,
   agentsDeleteCommand,
+  agentsOccasionShowCommand,
+  agentsOccasionsListCommand,
   agentsListCommand,
+  agentsRegistryListCommand,
+  agentsRegistryMaterializeSkillCommand,
+  agentsRegistryPromoteCommand,
+  agentsRegistryRollbackCommand,
+  agentsRegistryShowCommand,
   agentsSetIdentityCommand,
   agentsUnbindCommand,
 } from "../../commands/agents.js";
@@ -262,6 +269,144 @@ ${formatHelpExamples([
           {
             id: String(id),
             force: Boolean(opts.force),
+            json: Boolean(opts.json),
+          },
+          defaultRuntime,
+        );
+      });
+    });
+
+  const occasions = agents.command("occasions").description("Inspect stored occasion artifacts");
+
+  occasions
+    .command("list")
+    .description("List stored occasions for an agent")
+    .option("--agent <id>", "Agent id (defaults to current default agent)")
+    .option("--json", "Output JSON instead of text", false)
+    .action(async (opts) => {
+      await runCommandWithRuntime(defaultRuntime, async () => {
+        await agentsOccasionsListCommand(
+          { agent: opts.agent as string | undefined, json: Boolean(opts.json) },
+          defaultRuntime,
+        );
+      });
+    });
+
+  occasions
+    .command("show")
+    .description("Show one stored occasion")
+    .requiredOption("--occasion <id>", "Occasion id")
+    .option("--agent <id>", "Agent id (defaults to current default agent)")
+    .option("--execute", "Include execution replay metadata", false)
+    .option("--json", "Output JSON instead of text", false)
+    .action(async (opts) => {
+      await runCommandWithRuntime(defaultRuntime, async () => {
+        await agentsOccasionShowCommand(
+          {
+            agent: opts.agent as string | undefined,
+            occasion: opts.occasion as string,
+            execute: Boolean(opts.execute),
+            json: Boolean(opts.json),
+          },
+          defaultRuntime,
+        );
+      });
+    });
+
+  const registry = agents
+    .command("registry")
+    .description("Inspect and manage evolution registry items");
+
+  registry
+    .command("list")
+    .description("List registry items")
+    .option("--agent <id>", "Agent id (defaults to current default agent)")
+    .option("--kind <kind>", "Filter by kind")
+    .option("--status <status>", "Filter by status")
+    .option("--json", "Output JSON instead of text", false)
+    .action(async (opts) => {
+      await runCommandWithRuntime(defaultRuntime, async () => {
+        await agentsRegistryListCommand(
+          {
+            agent: opts.agent as string | undefined,
+            kind: opts.kind as string | undefined,
+            status: opts.status as string | undefined,
+            json: Boolean(opts.json),
+          },
+          defaultRuntime,
+        );
+      });
+    });
+
+  registry
+    .command("show")
+    .description("Show one registry item")
+    .requiredOption("--id <id>", "Registry item id")
+    .option("--agent <id>", "Agent id (defaults to current default agent)")
+    .option("--json", "Output JSON instead of text", false)
+    .action(async (opts) => {
+      await runCommandWithRuntime(defaultRuntime, async () => {
+        await agentsRegistryShowCommand(
+          {
+            agent: opts.agent as string | undefined,
+            id: opts.id as string,
+            json: Boolean(opts.json),
+          },
+          defaultRuntime,
+        );
+      });
+    });
+
+  registry
+    .command("promote")
+    .description("Promote a registry item")
+    .requiredOption("--id <id>", "Registry item id")
+    .option("--agent <id>", "Agent id (defaults to current default agent)")
+    .option("--json", "Output JSON instead of text", false)
+    .action(async (opts) => {
+      await runCommandWithRuntime(defaultRuntime, async () => {
+        await agentsRegistryPromoteCommand(
+          {
+            agent: opts.agent as string | undefined,
+            id: opts.id as string,
+            json: Boolean(opts.json),
+          },
+          defaultRuntime,
+        );
+      });
+    });
+
+  registry
+    .command("rollback")
+    .description("Rollback a registry item")
+    .requiredOption("--id <id>", "Registry item id")
+    .option("--agent <id>", "Agent id (defaults to current default agent)")
+    .option("--json", "Output JSON instead of text", false)
+    .action(async (opts) => {
+      await runCommandWithRuntime(defaultRuntime, async () => {
+        await agentsRegistryRollbackCommand(
+          {
+            agent: opts.agent as string | undefined,
+            id: opts.id as string,
+            json: Boolean(opts.json),
+          },
+          defaultRuntime,
+        );
+      });
+    });
+
+  registry
+    .command("materialize-skill")
+    .description("Materialize a generated skill into the agent workspace")
+    .requiredOption("--id <id>", "Registry item id")
+    .option("--agent <id>", "Agent id (defaults to current default agent)")
+    .option("--json", "Output JSON instead of text", false)
+    .action(async (opts) => {
+      await runCommandWithRuntime(defaultRuntime, async () => {
+        await agentsRegistryMaterializeSkillCommand(
+          {
+            agent: opts.agent as string | undefined,
+            id: opts.id as string,
             json: Boolean(opts.json),
           },
           defaultRuntime,

@@ -2,6 +2,7 @@ import type { AgentEvent } from "@mariozechner/pi-agent-core";
 import { emitAgentEvent } from "../infra/agent-events.js";
 import { getGlobalHookRunner } from "../plugins/hook-runner-global.js";
 import type { PluginHookAfterToolCallEvent } from "../plugins/types.js";
+import { noteOccasionToolEndBestEffort, noteOccasionToolStartBestEffort } from "./evolution.js";
 import { normalizeTextForComparison } from "./pi-embedded-helpers.js";
 import { isMessagingTool, isMessagingToolSendAction } from "./pi-embedded-messaging.js";
 import type {
@@ -235,6 +236,13 @@ export async function handleToolExecutionStart(
     stream: "tool",
     data: { phase: "start", name: toolName, toolCallId },
   });
+  await noteOccasionToolStartBestEffort({
+    agentId: ctx.params.agentId,
+    sessionId: ctx.params.sessionId,
+    runId: ctx.params.runId,
+    toolName,
+    toolCallId,
+  });
 
   if (
     ctx.params.onToolResult &&
@@ -421,6 +429,14 @@ export async function handleToolExecutionEnd(
       meta,
       isError: isToolError,
     },
+  });
+  await noteOccasionToolEndBestEffort({
+    agentId: ctx.params.agentId,
+    sessionId: ctx.params.sessionId,
+    runId: ctx.params.runId,
+    toolName,
+    toolCallId,
+    isError: isToolError,
   });
 
   ctx.log.debug(

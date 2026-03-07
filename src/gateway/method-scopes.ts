@@ -84,6 +84,10 @@ const METHOD_SCOPE_GROUPS: Record<OperatorScope, readonly string[]> = {
     "talk.config",
     "agents.files.list",
     "agents.files.get",
+    "evolution.occasions.list",
+    "evolution.occasions.show",
+    "evolution.registry.list",
+    "evolution.registry.show",
   ],
   [WRITE_SCOPE]: [
     "send",
@@ -127,6 +131,9 @@ const METHOD_SCOPE_GROUPS: Record<OperatorScope, readonly string[]> = {
     "set-heartbeats",
     "system-event",
     "agents.files.set",
+    "evolution.registry.promote",
+    "evolution.registry.rollback",
+    "evolution.registry.materializeSkill",
   ],
 };
 

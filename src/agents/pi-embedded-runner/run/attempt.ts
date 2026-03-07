@@ -46,6 +46,7 @@ import {
 import { ensureCustomApiRegistered } from "../../custom-api-registry.js";
 import { DEFAULT_CONTEXT_TOKENS } from "../../defaults.js";
 import { resolveOpenClawDocsPath } from "../../docs-path.js";
+import { buildEvolutionPromptContext, prepareEvolutionTurn } from "../../evolution.js";
 import { isTimeoutError } from "../../failover-error.js";
 import { resolveImageSanitizationLimits } from "../../image-sanitization.js";
 import { resolveModelAuthMode } from "../../model-auth.js";
@@ -74,7 +75,6 @@ import { isXaiProvider } from "../../schema/clean-for-xai.js";
 import { repairSessionFileIfNeeded } from "../../session-file-repair.js";
 import { guardSessionManager } from "../../session-tool-result-guard-wrapper.js";
 import { sanitizeToolUseResultPairing } from "../../session-transcript-repair.js";
-import { buildEvolutionPromptContext } from "../../evolution.js";
 import {
   acquireSessionWriteLock,
   resolveSessionLockMaxHoldFromTimeout,
@@ -1647,9 +1647,22 @@ export async function runEmbeddedAttempt(
           hookRunner,
           legacyBeforeAgentStartResult: params.legacyBeforeAgentStartResult,
         });
+        await prepareEvolutionTurn({
+          cfg: params.config,
+          agentId: hookAgentId,
+          sessionId: params.sessionId,
+          sessionKey: params.sessionKey,
+          runId: params.runId,
+          trigger: params.trigger,
+          provider: params.provider,
+          model: params.modelId,
+          prompt: params.prompt,
+          messagesSnapshot: activeSession.messages,
+        });
         const evolutionContext = await buildEvolutionPromptContext({
           cfg: params.config,
           agentId: hookAgentId,
+          sessionId: params.sessionId,
         });
         {
           const prependParts = [evolutionContext, hookResult?.prependContext].filter(
