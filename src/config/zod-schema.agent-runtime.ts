@@ -725,6 +725,58 @@ export const EvolutionSchema = z
       })
       .strict()
       .optional(),
+    v2: z
+      .object({
+        enabled: z.boolean().optional(),
+        storage: z
+          .object({
+            driver: z.literal("sqlite").optional(),
+            path: z.string().optional(),
+          })
+          .strict()
+          .optional(),
+        migration: z
+          .object({
+            importLegacy: z.boolean().optional(),
+          })
+          .strict()
+          .optional(),
+        shadowMode: z
+          .union([z.literal("off"), z.literal("all"), z.literal("non-taizi")])
+          .optional(),
+        promotionThresholds: z
+          .object({
+            shadowHits: z.number().int().positive().optional(),
+            successfulReuse: z.number().int().positive().optional(),
+            maxMisleadingHits: z.number().int().nonnegative().optional(),
+            verifyWindowDays: z.number().int().positive().optional(),
+          })
+          .strict()
+          .optional(),
+        recall: z
+          .object({
+            maxCards: z.number().int().positive().optional(),
+            maxChars: z.number().int().positive().optional(),
+          })
+          .strict()
+          .optional(),
+        exclusionTriggers: z.array(z.string()).optional(),
+        domainExtractors: z.array(z.string()).optional(),
+        reflection: z
+          .object({
+            enabled: z.boolean().optional(),
+          })
+          .strict()
+          .optional(),
+        heuristicMaterialization: z
+          .object({
+            enabled: z.boolean().optional(),
+          })
+          .strict()
+          .optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict()
   .optional();

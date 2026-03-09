@@ -29,6 +29,48 @@ export type AgentEvolutionCompatConfig = {
   edict?: "off" | "soft" | "strong";
 };
 
+export type AgentEvolutionV2StorageConfig = {
+  driver?: "sqlite";
+  path?: string;
+};
+
+export type AgentEvolutionV2MigrationConfig = {
+  importLegacy?: boolean;
+};
+
+export type AgentEvolutionV2PromotionThresholdsConfig = {
+  shadowHits?: number;
+  successfulReuse?: number;
+  maxMisleadingHits?: number;
+  verifyWindowDays?: number;
+};
+
+export type AgentEvolutionV2RecallConfig = {
+  maxCards?: number;
+  maxChars?: number;
+};
+
+export type AgentEvolutionV2ReflectionConfig = {
+  enabled?: boolean;
+};
+
+export type AgentEvolutionV2HeuristicMaterializationConfig = {
+  enabled?: boolean;
+};
+
+export type AgentEvolutionV2Config = {
+  enabled?: boolean;
+  storage?: AgentEvolutionV2StorageConfig;
+  migration?: AgentEvolutionV2MigrationConfig;
+  shadowMode?: "off" | "all" | "non-taizi";
+  promotionThresholds?: AgentEvolutionV2PromotionThresholdsConfig;
+  recall?: AgentEvolutionV2RecallConfig;
+  exclusionTriggers?: string[];
+  domainExtractors?: string[];
+  reflection?: AgentEvolutionV2ReflectionConfig;
+  heuristicMaterialization?: AgentEvolutionV2HeuristicMaterializationConfig;
+};
+
 export type AgentEvolutionConfig = {
   enabled?: boolean;
   mode?: AgentEvolutionMode;
@@ -36,6 +78,7 @@ export type AgentEvolutionConfig = {
   learning?: AgentEvolutionLearningConfig;
   promotion?: AgentEvolutionPromotionConfig;
   compat?: AgentEvolutionCompatConfig;
+  v2?: AgentEvolutionV2Config;
 };
 
 export type EvolutionToolTrace = {
@@ -157,6 +200,7 @@ export type OccasionEventPhase =
   | "satisfying"
   | "immortalized"
   | "archived"
+  | "cancelled"
   | "timed_out"
   | "failed"
   | "resumed"
@@ -331,4 +375,43 @@ export type EvolutionMutationEvent = {
   score: number;
   previousId?: string;
   reason: string;
+};
+
+export type EvolutionV2HeuristicType =
+  | "diagnostic"
+  | "workflow"
+  | "preference"
+  | "identity_constraint";
+
+export type EvolutionV2HeuristicStatus =
+  | "candidate"
+  | "shadow"
+  | "active"
+  | "watch"
+  | "deprecated";
+
+export type EvolutionV2RecallDecisionStatus =
+  | "suggested"
+  | "used"
+  | "missed_recall"
+  | "late_recall"
+  | "misleading";
+
+export type EvolutionV2Fingerprint = {
+  domain: "browser" | "messaging" | "memory" | "workspace" | "general";
+  symptoms: string[];
+  riskTags: string[];
+  relatedTools: string[];
+  summary: string;
+  key: string;
+};
+
+export type EvolutionV2RecallCard = {
+  heuristicId: string;
+  type: EvolutionV2HeuristicType;
+  title: string;
+  summary: string;
+  guidance: string[];
+  confidence: number;
+  source: string;
 };

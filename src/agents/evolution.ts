@@ -29,6 +29,10 @@ import type {
 } from "../config/types.evolution.js";
 import { emitAgentEvent } from "../infra/agent-events.js";
 import { resolveAgentWorkspaceDir } from "./agent-scope.js";
+import {
+  buildEvolutionV2PromptContext,
+  recordEvolutionV2RunBestEffort,
+} from "./evolution-v2.js";
 import { log } from "./pi-embedded-runner/logger.js";
 import { extractToolCallsFromAssistant } from "./tool-call-id.js";
 
@@ -725,6 +729,8 @@ function mapOccasionPhaseToLifecycle(
       return "immortalized";
     case "archived":
       return "archived";
+    case "cancelled":
+      return "cancelled";
     case "timed_out":
       return "timed_out";
     case "failed":
@@ -760,7 +766,7 @@ async function emitOccasionEventRecord(params: {
 
 type AppendOccasionDecisionParams = {
   agentId?: string;
-  sessionId: string;
+  sessionId?: string;
   runId: string;
   phase: OccasionDecision["phase"];
   summary: string;
@@ -777,7 +783,7 @@ type AppendOccasionDecisionParams = {
 export async function appendOccasionDecision(
   params: AppendOccasionDecisionParams,
 ): Promise<OccasionDecision | undefined> {
-  if (!params.agentId) {
+  if (!params.agentId || !params.sessionId) {
     return undefined;
   }
   const paths = resolveEvolutionPaths(params.agentId);
@@ -1661,16 +1667,19 @@ export async function buildEvolutionPromptContext(params: {
   cfg?: OpenClawConfig;
   agentId?: string;
   sessionId?: string;
+  runId?: string;
+  prompt?: string;
 }): Promise<string> {
   const { config, live } = await readEvolutionLiveState(params);
+  const v2Context = await buildEvolutionV2PromptContext(params);
   if (!config.enabled || !params.agentId) {
-    return "";
+    return v2Context;
   }
   const paths = resolveEvolutionPaths(params.agentId);
   const wip = params.sessionId ? await readSessionWip(paths, params.sessionId) : undefined;
   const resume = params.sessionId ? await readSessionResume(paths, params.sessionId) : undefined;
   if (!live && !wip && !resume) {
-    return "";
+    return v2Context;
   }
   const lines: string[] = [
     config.mode === "occasion" ? "OCCASION POLICY:" : "EVOLUTION POLICY:",
@@ -1707,28 +1716,46 @@ export async function buildEvolutionPromptContext(params: {
     lines.push(`- Memory rule: ${rule}`);
   }
   const joined = lines.join("\n").trim();
-  if (joined.length <= config.learning.promptContextLimit) {
-    return joined;
+  const legacyContext =
+    joined.length <= config.learning.promptContextLimit
+      ? joined
+      : `${joined.slice(0, config.learning.promptContextLimit - 1)}…`;
+  if (v2Context && legacyContext) {
+    return `${v2Context}\n\n${legacyContext}`;
   }
-  return `${joined.slice(0, config.learning.promptContextLimit - 1)}…`;
+  return v2Context || legacyContext;
 }
 
 export async function recordEvolutionRun(params: RecordEvolutionRunParams): Promise<void> {
   if (!params.agentId) {
     return;
   }
-  const cfg = resolveEvolutionConfig(params.cfg, params.agentId);
-  if (!cfg.enabled) {
-    return;
-  }
-
-  const paths = resolveEvolutionPaths(params.agentId);
-  const existing = await readOccasions(paths.occasions);
   const toolTrace = collectToolTrace({
     messagesSnapshot: params.messagesSnapshot,
     toolMetas: params.toolMetas,
     lastToolError: params.lastToolError,
   });
+  const assistantPreview = extractAssistantPreview(params.messagesSnapshot, params.assistantTexts);
+  const cfg = resolveEvolutionConfig(params.cfg, params.agentId);
+  if (!cfg.enabled) {
+    await recordEvolutionV2RunBestEffort({
+      cfg: params.cfg,
+      agentId: params.agentId,
+      sessionId: params.sessionId,
+      runId: params.runId,
+      trigger: params.trigger,
+      prompt: params.prompt,
+      assistantPreview,
+      success: params.success,
+      timedOut: params.timedOut,
+      promptError: params.promptError,
+      toolTrace,
+    });
+    return;
+  }
+
+  const paths = resolveEvolutionPaths(params.agentId);
+  const existing = await readOccasions(paths.occasions);
   const learningSignals = buildLearningSignals({
     prompt: params.prompt,
     timedOut: params.timedOut,
@@ -1750,7 +1777,7 @@ export async function recordEvolutionRun(params: RecordEvolutionRunParams): Prom
     success: params.success,
     durationMs: params.durationMs,
     promptPreview: snippet(params.prompt, 240),
-    assistantPreview: extractAssistantPreview(params.messagesSnapshot, params.assistantTexts),
+    assistantPreview,
     error: snippet(params.error, 220),
     toolTrace,
     learningSignals,
@@ -1797,7 +1824,6 @@ export async function recordEvolutionRun(params: RecordEvolutionRunParams): Prom
     live: effectiveLive,
     resume,
   });
-  const assistantPreview = extractAssistantPreview(params.messagesSnapshot, params.assistantTexts);
   const satisfaction = buildSatisfactionArtifact({
     assistantPreview,
     toolTrace,
@@ -1905,6 +1931,19 @@ export async function recordEvolutionRun(params: RecordEvolutionRunParams): Prom
     }
     await removeFileIfExists(paths.wip(params.sessionId));
   }
+  await recordEvolutionV2RunBestEffort({
+    cfg: params.cfg,
+    agentId: params.agentId,
+    sessionId: params.sessionId,
+    runId: params.runId,
+    trigger: params.trigger,
+    prompt: params.prompt,
+    assistantPreview,
+    success: params.success,
+    timedOut: params.timedOut,
+    promptError: params.promptError,
+    toolTrace,
+  });
 }
 
 export function describeEvolutionThinkingDefault(
@@ -1925,7 +1964,7 @@ export async function recordEvolutionRunBestEffort(
 
 export async function noteOccasionToolStartBestEffort(params: {
   agentId?: string;
-  sessionId: string;
+  sessionId?: string;
   runId: string;
   toolName: string;
   toolCallId: string;
@@ -1944,7 +1983,7 @@ export async function noteOccasionToolStartBestEffort(params: {
 
 export async function noteOccasionToolEndBestEffort(params: {
   agentId?: string;
-  sessionId: string;
+  sessionId?: string;
   runId: string;
   toolName: string;
   toolCallId: string;
@@ -1968,7 +2007,7 @@ export async function noteOccasionToolEndBestEffort(params: {
 
 export async function noteOccasionCompactionBestEffort(params: {
   agentId?: string;
-  sessionId: string;
+  sessionId?: string;
   runId: string;
   phase: "compaction_started" | "compaction_finished";
   compactionCount?: number;
@@ -1990,7 +2029,7 @@ export async function noteOccasionCompactionBestEffort(params: {
 
 export async function noteOccasionRetryBestEffort(params: {
   agentId?: string;
-  sessionId: string;
+  sessionId?: string;
   runId: string;
   retryKind: string;
   summary: string;

@@ -1663,6 +1663,8 @@ export async function runEmbeddedAttempt(
           cfg: params.config,
           agentId: hookAgentId,
           sessionId: params.sessionId,
+          runId: params.runId,
+          prompt: params.prompt,
         });
         {
           const prependParts = [evolutionContext, hookResult?.prependContext].filter(
