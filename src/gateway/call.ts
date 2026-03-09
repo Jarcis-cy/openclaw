@@ -740,6 +740,31 @@ function formatGatewayCloseError(
   return `gateway closed (${code}${suffix}): ${reasonText}\n${connectionDetails.message}`;
 }
 
+function formatGatewayConnectError(
+  err: Error,
+  connectionDetails: GatewayConnectionDetails,
+): string {
+  const message = err.message?.trim() || String(err);
+  const code = (err as NodeJS.ErrnoException).code;
+  const localLoopback = connectionDetails.urlSource === "local loopback";
+  const loopbackDenied =
+    localLoopback &&
+    (code === "EPERM" ||
+      code === "EACCES" ||
+      /\bconnect (EPERM|EACCES)\b/i.test(message) ||
+      /\b127\.0\.0\.1:\d+\b/.test(message));
+  if (loopbackDenied) {
+    return [
+      "gateway connect failed before WebSocket handshake: local loopback access was blocked",
+      `Cause: ${message}`,
+      "Hint: this usually means the command is running in a restricted/sandboxed environment that cannot open 127.0.0.1 connections.",
+      "Retry outside the sandbox or with elevated/local host network access.",
+      connectionDetails.message,
+    ].join("\n");
+  }
+  return `gateway connect failed: ${message}\n${connectionDetails.message}`;
+}
+
 function formatGatewayTimeoutError(
   timeoutMs: number,
   connectionDetails: GatewayConnectionDetails,
@@ -847,6 +872,14 @@ async function executeGatewayRequestWithScopes<T>(params: {
         ignoreClose = true;
         client.stop();
         stop(new Error(formatGatewayCloseError(code, reason, params.connectionDetails)));
+      },
+      onConnectError: (err) => {
+        if (settled || ignoreClose) {
+          return;
+        }
+        ignoreClose = true;
+        client.stop();
+        stop(new Error(formatGatewayConnectError(err, params.connectionDetails)));
       },
     });
 

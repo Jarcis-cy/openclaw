@@ -16,12 +16,14 @@ let lastClientOptions: {
   scopes?: string[];
   onHelloOk?: (hello: { features?: { methods?: string[] } }) => void | Promise<void>;
   onClose?: (code: number, reason: string) => void;
+  onConnectError?: (err: Error) => void;
 } | null = null;
-type StartMode = "hello" | "close" | "silent";
+type StartMode = "hello" | "close" | "silent" | "connectError";
 let startMode: StartMode = "hello";
 let closeCode = 1006;
 let closeReason = "";
 let helloMethods: string[] | undefined = ["health", "secrets.resolve"];
+let connectError: Error | null = null;
 
 vi.mock("./client.js", () => ({
   describeGatewayCloseCode: (code: number) => {
@@ -41,6 +43,7 @@ vi.mock("./client.js", () => ({
       scopes?: string[];
       onHelloOk?: (hello: { features?: { methods?: string[] } }) => void | Promise<void>;
       onClose?: (code: number, reason: string) => void;
+      onConnectError?: (err: Error) => void;
     }) {
       lastClientOptions = opts;
     }
@@ -54,6 +57,8 @@ vi.mock("./client.js", () => ({
             methods: helloMethods,
           },
         });
+      } else if (startMode === "connectError") {
+        lastClientOptions?.onConnectError?.(connectError ?? new Error("connect failed"));
       } else if (startMode === "close") {
         lastClientOptions?.onClose?.(closeCode, closeReason);
       }
@@ -75,6 +80,7 @@ function resetGatewayCallMocks() {
   closeCode = 1006;
   closeReason = "";
   helloMethods = ["health", "secrets.resolve"];
+  connectError = null;
 }
 
 function setGatewayNetworkDefaults(port = 18789) {
@@ -520,6 +526,27 @@ describe("callGateway error details", () => {
     expect(err?.message).toContain("Gateway target: ws://127.0.0.1:18789");
     expect(err?.message).toContain("Source: local loopback");
     expect(err?.message).toContain("Bind: loopback");
+  });
+
+  it("surfaces loopback EPERM connect errors with sandbox guidance", async () => {
+    startMode = "connectError";
+    connectError = Object.assign(
+      new Error("connect EPERM 127.0.0.1:18789 - Local (undefined:undefined)"),
+      { code: "EPERM" },
+    );
+    setLocalLoopbackGatewayConfig();
+
+    let err: Error | null = null;
+    try {
+      await callGateway({ method: "health" });
+    } catch (caught) {
+      err = caught as Error;
+    }
+
+    expect(err?.message).toContain("local loopback access was blocked");
+    expect(err?.message).toContain("restricted/sandboxed environment");
+    expect(err?.message).toContain("Retry outside the sandbox");
+    expect(err?.message).toContain("Gateway target: ws://127.0.0.1:18789");
   });
 
   it("includes connection details on timeout", async () => {
