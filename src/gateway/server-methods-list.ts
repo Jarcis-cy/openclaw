@@ -102,6 +102,10 @@ const BASE_METHODS = [
   "evolution.registry.promote",
   "evolution.registry.rollback",
   "evolution.registry.materializeSkill",
+  "evolution.v2.summary",
+  "evolution.v2.heuristics.list",
+  "evolution.v2.heuristics.show",
+  "evolution.v2.recalls.show",
   "browser.request",
   // WebChat WebSocket-native chat methods
   "chat.history",

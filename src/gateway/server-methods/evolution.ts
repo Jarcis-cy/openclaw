@@ -1,6 +1,12 @@
 import fs from "node:fs/promises";
 import { resolveDefaultAgentId } from "../../agents/agent-scope.js";
 import {
+  readEvolutionV2HeuristicById,
+  readEvolutionV2Heuristics,
+  readEvolutionV2Recalls,
+  readEvolutionV2Summary,
+} from "../../agents/evolution-v2.js";
+import {
   materializeEvolutionRegistrySkill,
   promoteEvolutionRegistryItem,
   readEvolutionActualOccasions,
@@ -18,6 +24,10 @@ import {
   validateEvolutionOccasionsListParams,
   validateEvolutionRegistryItemParams,
   validateEvolutionRegistryListParams,
+  validateEvolutionV2HeuristicItemParams,
+  validateEvolutionV2HeuristicsListParams,
+  validateEvolutionV2RecallsShowParams,
+  validateEvolutionV2SummaryParams,
 } from "../protocol/index.js";
 import type { GatewayRequestHandlers } from "./types.js";
 
@@ -246,5 +256,103 @@ export const evolutionHandlers: GatewayRequestHandlers = {
       return;
     }
     respond(true, { agentId, item: result.item, skillPath: result.skillPath }, undefined);
+  },
+  "evolution.v2.summary": async ({ params, respond }) => {
+    if (!validateEvolutionV2SummaryParams(params)) {
+      respond(
+        false,
+        undefined,
+        errorShape(
+          ErrorCodes.INVALID_REQUEST,
+          `invalid evolution.v2.summary params: ${formatValidationErrors(validateEvolutionV2SummaryParams.errors)}`,
+        ),
+      );
+      return;
+    }
+    const cfg = loadConfig();
+    const agentId = resolveAgentId(
+      cfg,
+      typeof params.agentId === "string" ? params.agentId : undefined,
+    );
+    const summary = await readEvolutionV2Summary({ cfg, agentId });
+    respond(true, { agentId, summary: summary ?? null }, undefined);
+  },
+  "evolution.v2.heuristics.list": async ({ params, respond }) => {
+    if (!validateEvolutionV2HeuristicsListParams(params)) {
+      respond(
+        false,
+        undefined,
+        errorShape(
+          ErrorCodes.INVALID_REQUEST,
+          `invalid evolution.v2.heuristics.list params: ${formatValidationErrors(validateEvolutionV2HeuristicsListParams.errors)}`,
+        ),
+      );
+      return;
+    }
+    const cfg = loadConfig();
+    const agentId = resolveAgentId(
+      cfg,
+      typeof params.agentId === "string" ? params.agentId : undefined,
+    );
+    const status = typeof params.status === "string" ? params.status : undefined;
+    const items = await readEvolutionV2Heuristics({
+      cfg,
+      agentId,
+      status: status as Parameters<typeof readEvolutionV2Heuristics>[0]["status"],
+    });
+    respond(true, { agentId, items }, undefined);
+  },
+  "evolution.v2.heuristics.show": async ({ params, respond }) => {
+    if (!validateEvolutionV2HeuristicItemParams(params)) {
+      respond(
+        false,
+        undefined,
+        errorShape(
+          ErrorCodes.INVALID_REQUEST,
+          `invalid evolution.v2.heuristics.show params: ${formatValidationErrors(validateEvolutionV2HeuristicItemParams.errors)}`,
+        ),
+      );
+      return;
+    }
+    const cfg = loadConfig();
+    const agentId = resolveAgentId(
+      cfg,
+      typeof params.agentId === "string" ? params.agentId : undefined,
+    );
+    const item = await readEvolutionV2HeuristicById({
+      cfg,
+      agentId,
+      id: String(params.id),
+    });
+    if (!item) {
+      respond(
+        false,
+        undefined,
+        errorShape(ErrorCodes.INVALID_REQUEST, `unknown evolution v2 heuristic id "${String(params.id)}"`),
+      );
+      return;
+    }
+    respond(true, { agentId, item }, undefined);
+  },
+  "evolution.v2.recalls.show": async ({ params, respond }) => {
+    if (!validateEvolutionV2RecallsShowParams(params)) {
+      respond(
+        false,
+        undefined,
+        errorShape(
+          ErrorCodes.INVALID_REQUEST,
+          `invalid evolution.v2.recalls.show params: ${formatValidationErrors(validateEvolutionV2RecallsShowParams.errors)}`,
+        ),
+      );
+      return;
+    }
+    const cfg = loadConfig();
+    const agentId = resolveAgentId(
+      cfg,
+      typeof params.agentId === "string" ? params.agentId : undefined,
+    );
+    const runId = String(params.runId);
+    const items = await readEvolutionV2Recalls({ cfg, agentId, runId });
+    respond(true, { agentId, runId, items }, undefined);
   },
 };

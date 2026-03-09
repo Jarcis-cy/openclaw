@@ -88,6 +88,10 @@ const METHOD_SCOPE_GROUPS: Record<OperatorScope, readonly string[]> = {
     "evolution.occasions.show",
     "evolution.registry.list",
     "evolution.registry.show",
+    "evolution.v2.summary",
+    "evolution.v2.heuristics.list",
+    "evolution.v2.heuristics.show",
+    "evolution.v2.recalls.show",
   ],
   [WRITE_SCOPE]: [
     "send",

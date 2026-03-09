@@ -213,6 +213,14 @@ import {
   EvolutionRegistryListParamsSchema,
   type EvolutionRegistryItemParams,
   EvolutionRegistryItemParamsSchema,
+  type EvolutionV2SummaryParams,
+  EvolutionV2SummaryParamsSchema,
+  type EvolutionV2HeuristicsListParams,
+  EvolutionV2HeuristicsListParamsSchema,
+  type EvolutionV2HeuristicItemParams,
+  EvolutionV2HeuristicItemParamsSchema,
+  type EvolutionV2RecallsShowParams,
+  EvolutionV2RecallsShowParamsSchema,
   type ToolsCatalogParams,
   ToolsCatalogParamsSchema,
   type ToolsCatalogResult,
@@ -373,6 +381,15 @@ export const validateEvolutionRegistryListParams = ajv.compile<EvolutionRegistry
 export const validateEvolutionRegistryItemParams = ajv.compile<EvolutionRegistryItemParams>(
   EvolutionRegistryItemParamsSchema,
 );
+export const validateEvolutionV2SummaryParams = ajv.compile<EvolutionV2SummaryParams>(
+  EvolutionV2SummaryParamsSchema,
+);
+export const validateEvolutionV2HeuristicsListParams =
+  ajv.compile<EvolutionV2HeuristicsListParams>(EvolutionV2HeuristicsListParamsSchema);
+export const validateEvolutionV2HeuristicItemParams =
+  ajv.compile<EvolutionV2HeuristicItemParams>(EvolutionV2HeuristicItemParamsSchema);
+export const validateEvolutionV2RecallsShowParams =
+  ajv.compile<EvolutionV2RecallsShowParams>(EvolutionV2RecallsShowParamsSchema);
 export const validateCronListParams = ajv.compile<CronListParams>(CronListParamsSchema);
 export const validateCronStatusParams = ajv.compile<CronStatusParams>(CronStatusParamsSchema);
 export const validateCronAddParams = ajv.compile<CronAddParams>(CronAddParamsSchema);

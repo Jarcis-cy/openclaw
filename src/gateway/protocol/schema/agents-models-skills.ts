@@ -241,6 +241,37 @@ export const EvolutionRegistryItemParamsSchema = Type.Object(
   { additionalProperties: false },
 );
 
+export const EvolutionV2SummaryParamsSchema = Type.Object(
+  {
+    agentId: Type.Optional(NonEmptyString),
+  },
+  { additionalProperties: false },
+);
+
+export const EvolutionV2HeuristicsListParamsSchema = Type.Object(
+  {
+    agentId: Type.Optional(NonEmptyString),
+    status: Type.Optional(NonEmptyString),
+  },
+  { additionalProperties: false },
+);
+
+export const EvolutionV2HeuristicItemParamsSchema = Type.Object(
+  {
+    agentId: Type.Optional(NonEmptyString),
+    id: NonEmptyString,
+  },
+  { additionalProperties: false },
+);
+
+export const EvolutionV2RecallsShowParamsSchema = Type.Object(
+  {
+    agentId: Type.Optional(NonEmptyString),
+    runId: NonEmptyString,
+  },
+  { additionalProperties: false },
+);
+
 export const ToolsCatalogParamsSchema = Type.Object(
   {
     agentId: Type.Optional(NonEmptyString),

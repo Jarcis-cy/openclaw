@@ -1,6 +1,10 @@
 import type { Command } from "commander";
 import { agentCliCommand } from "../../commands/agent-via-gateway.js";
 import {
+  agentsEvolutionV2HeuristicsListCommand,
+  agentsEvolutionV2HeuristicShowCommand,
+  agentsEvolutionV2RecallsShowCommand,
+  agentsEvolutionV2SummaryCommand,
   agentsAddCommand,
   agentsBindingsCommand,
   agentsBindCommand,
@@ -350,6 +354,83 @@ ${formatHelpExamples([
           {
             agent: opts.agent as string | undefined,
             id: opts.id as string,
+            json: Boolean(opts.json),
+          },
+          defaultRuntime,
+        );
+      });
+    });
+
+  const evolutionV2 = agents.command("evolution-v2").description("Inspect evolution v2 heuristics and recalls");
+
+  evolutionV2
+    .command("summary")
+    .description("Show evolution v2 summary")
+    .option("--agent <id>", "Agent id (defaults to current default agent)")
+    .option("--json", "Output JSON instead of text", false)
+    .action(async (opts) => {
+      await runCommandWithRuntime(defaultRuntime, async () => {
+        await agentsEvolutionV2SummaryCommand(
+          { agent: opts.agent as string | undefined, json: Boolean(opts.json) },
+          defaultRuntime,
+        );
+      });
+    });
+
+  const evolutionV2Heuristics = evolutionV2.command("heuristics").description("Inspect evolution v2 heuristics");
+
+  evolutionV2Heuristics
+    .command("list")
+    .description("List evolution v2 heuristics")
+    .option("--agent <id>", "Agent id (defaults to current default agent)")
+    .option("--status <status>", "Filter by status")
+    .option("--json", "Output JSON instead of text", false)
+    .action(async (opts) => {
+      await runCommandWithRuntime(defaultRuntime, async () => {
+        await agentsEvolutionV2HeuristicsListCommand(
+          {
+            agent: opts.agent as string | undefined,
+            status: opts.status as string | undefined,
+            json: Boolean(opts.json),
+          },
+          defaultRuntime,
+        );
+      });
+    });
+
+  evolutionV2Heuristics
+    .command("show")
+    .description("Show one evolution v2 heuristic")
+    .requiredOption("--id <id>", "Heuristic id")
+    .option("--agent <id>", "Agent id (defaults to current default agent)")
+    .option("--json", "Output JSON instead of text", false)
+    .action(async (opts) => {
+      await runCommandWithRuntime(defaultRuntime, async () => {
+        await agentsEvolutionV2HeuristicShowCommand(
+          {
+            agent: opts.agent as string | undefined,
+            id: opts.id as string,
+            json: Boolean(opts.json),
+          },
+          defaultRuntime,
+        );
+      });
+    });
+
+  const evolutionV2Recalls = evolutionV2.command("recalls").description("Inspect evolution v2 recall decisions");
+
+  evolutionV2Recalls
+    .command("show")
+    .description("Show recall decisions for a run")
+    .requiredOption("--run-id <id>", "Run id")
+    .option("--agent <id>", "Agent id (defaults to current default agent)")
+    .option("--json", "Output JSON instead of text", false)
+    .action(async (opts) => {
+      await runCommandWithRuntime(defaultRuntime, async () => {
+        await agentsEvolutionV2RecallsShowCommand(
+          {
+            agent: opts.agent as string | undefined,
+            runId: opts.runId as string,
             json: Boolean(opts.json),
           },
           defaultRuntime,

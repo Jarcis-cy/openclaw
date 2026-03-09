@@ -1,6 +1,12 @@
 import fs from "node:fs/promises";
 import { resolveDefaultAgentId, resolveAgentWorkspaceDir } from "../agents/agent-scope.js";
 import {
+  readEvolutionV2HeuristicById,
+  readEvolutionV2Heuristics,
+  readEvolutionV2Recalls,
+  readEvolutionV2Summary,
+} from "../agents/evolution-v2.js";
+import {
   materializeEvolutionRegistrySkill,
   promoteEvolutionRegistryItem,
   readEvolutionActualOccasions,
@@ -31,6 +37,10 @@ type RegistryListOptions = AgentScopedOptions & {
 
 type RegistryItemOptions = AgentScopedOptions & {
   id: string;
+};
+
+type V2RecallsShowOptions = AgentScopedOptions & {
+  runId: string;
 };
 
 function resolveTargetAgentId(cfg: Parameters<typeof resolveDefaultAgentId>[0], agent?: string) {
@@ -274,6 +284,133 @@ export async function agentsRegistryMaterializeSkillCommand(
       `Registry item: ${result.item.id}`,
       `Workspace: ${shortenHomePath(workspaceDir)}`,
       `Skill path: ${shortenHomePath(result.skillPath)}`,
+    ].join("\n"),
+  );
+}
+
+export async function agentsEvolutionV2SummaryCommand(
+  opts: AgentScopedOptions,
+  runtime: RuntimeEnv = defaultRuntime,
+) {
+  const cfg = await requireValidConfig(runtime);
+  if (!cfg) {
+    return;
+  }
+  const agentId = resolveTargetAgentId(cfg, opts.agent);
+  const summary = await readEvolutionV2Summary({ cfg, agentId });
+  if (opts.json) {
+    printJson(runtime, { agentId, summary: summary ?? null });
+    return;
+  }
+  if (!summary) {
+    runtime.log(`Evolution v2 is disabled for agent ${agentId}.`);
+    return;
+  }
+  runtime.log(
+    [
+      `Evolution v2 summary for ${agentId}:`,
+      `- heuristics=${summary.heuristicCount}`,
+      `- byStatus=${JSON.stringify(summary.byStatus)}`,
+      `- byType=${JSON.stringify(summary.byType)}`,
+      `- recalls=${summary.recallCount}`,
+      `- recallByStatus=${JSON.stringify(summary.recallByStatus)}`,
+    ].join("\n"),
+  );
+}
+
+export async function agentsEvolutionV2HeuristicsListCommand(
+  opts: RegistryListOptions,
+  runtime: RuntimeEnv = defaultRuntime,
+) {
+  const cfg = await requireValidConfig(runtime);
+  if (!cfg) {
+    return;
+  }
+  const agentId = resolveTargetAgentId(cfg, opts.agent);
+  const status = typeof opts.status === "string" ? opts.status : undefined;
+  const items = await readEvolutionV2Heuristics({
+    cfg,
+    agentId,
+    status: status as Parameters<typeof readEvolutionV2Heuristics>[0]["status"],
+  });
+  if (opts.json) {
+    printJson(runtime, { agentId, items });
+    return;
+  }
+  if (items.length === 0) {
+    runtime.log(`No evolution v2 heuristics found for agent ${agentId}.`);
+    return;
+  }
+  runtime.log(
+    [
+      `Evolution v2 heuristics for ${agentId}:`,
+      ...items.map(
+        (item) =>
+          `- ${item.id} [${item.type}/${item.status}] ${item.title} shadow=${item.shadowHits} ok=${item.successfulReuse} miss=${item.misleadingHits}`,
+      ),
+    ].join("\n"),
+  );
+}
+
+export async function agentsEvolutionV2HeuristicShowCommand(
+  opts: RegistryItemOptions,
+  runtime: RuntimeEnv = defaultRuntime,
+) {
+  const cfg = await requireValidConfig(runtime);
+  if (!cfg) {
+    return;
+  }
+  const agentId = resolveTargetAgentId(cfg, opts.agent);
+  const item = await readEvolutionV2HeuristicById({ cfg, agentId, id: opts.id });
+  if (!item) {
+    runtime.error(`Evolution v2 heuristic ${opts.id} not found for agent ${agentId}.`);
+    runtime.exit(1);
+    return;
+  }
+  if (opts.json) {
+    printJson(runtime, { agentId, item });
+    return;
+  }
+  runtime.log(
+    [
+      `Evolution v2 heuristic ${item.id}`,
+      `Type: ${item.type}`,
+      `Status: ${item.status}`,
+      `Title: ${item.title}`,
+      `Summary: ${item.summary}`,
+      `Guidance: ${item.guidance.join(" ")}`,
+      `Fingerprint: ${item.fingerprintKey}`,
+      `Confidence: ${item.confidence}`,
+      `Counts: shadow=${item.shadowHits} ok=${item.successfulReuse} miss=${item.misleadingHits}`,
+    ].join("\n"),
+  );
+}
+
+export async function agentsEvolutionV2RecallsShowCommand(
+  opts: V2RecallsShowOptions,
+  runtime: RuntimeEnv = defaultRuntime,
+) {
+  const cfg = await requireValidConfig(runtime);
+  if (!cfg) {
+    return;
+  }
+  const agentId = resolveTargetAgentId(cfg, opts.agent);
+  const items = await readEvolutionV2Recalls({ cfg, agentId, runId: opts.runId });
+  if (opts.json) {
+    printJson(runtime, { agentId, runId: opts.runId, items });
+    return;
+  }
+  if (items.length === 0) {
+    runtime.log(`No evolution v2 recalls found for run ${opts.runId} on agent ${agentId}.`);
+    return;
+  }
+  runtime.log(
+    [
+      `Evolution v2 recalls for ${agentId} run=${opts.runId}:`,
+      ...items.map(
+        (item) =>
+          `- ${item.status} heuristic=${item.heuristicTitle ?? item.heuristicId} reason=${item.reason}`,
+      ),
     ].join("\n"),
   );
 }
